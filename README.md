@@ -1,111 +1,109 @@
-# Social Contagion Dynamics: Mean-Field vs. Agent-Based Simulation
+# Social Contagion Dynamics: the SISa Model
 
-A quantitative study of the **SISa social-contagion model** — how a behavior, product,
-or idea spreads through a population — analyzed with two complementary lenses:
+A mathematical study of the **SISa social-contagion model** — a nonlinear model for how a
+behavior, product, or idea spreads and fades within a population. The behavior is analyzed
+two ways:
 
-1. A **mean-field ODE** that is analytically tractable (closed-form equilibria, a
-   stability/bifurcation analysis, and a phase diagram), and
-2. A **stochastic agent-based Monte Carlo simulation** on explicit contact networks
-   that stress-tests how well the tractable model describes the messier reality.
+1. A **mean-field ordinary differential equation**, treated analytically — closed-form
+   equilibria, a linear stability analysis, an epidemic-threshold (bifurcation) result, and
+   a phase diagram over parameter space; and
+2. A **stochastic agent-based model** simulated on explicit contact networks, used to test
+   how faithfully the mean-field ODE describes a finite, structured population.
 
-Comparing a clean tractable model against a full stochastic simulation — and quantifying
-*where and why they disagree* — is the same workflow used to pressure-test pricing and
-risk models in quantitative finance. This repo was originally my final project for
-**AMATH 383 (Applied Mathematics / Nonlinear Dynamics)** at the University of Washington.
-
----
-
-## Highlights
-
-- **Nonlinear dynamics & stability analysis.** Closed-form equilibria of a logistic-type
-  ODE, classified via the sign of the linearization `f'(I*)`.
-- **Bifurcation / phase transition.** The classical SIS model has an epidemic threshold
-  (`βN > γ`); adding spontaneous adoption `α` *destroys* the threshold, guaranteeing a
-  positive endemic state for any parameters — a regime change visualized in the phase diagram.
-- **Monte Carlo simulation.** 100 independent stochastic runs per network, aggregated into
-  a mean trajectory with a 95% variability band.
-- **Mean-field vs. microscopic dynamics.** Quantifies the systematic gap between the
-  well-mixed ODE and finite, structured networks (Erdős–Rényi vs. Watts–Strogatz small-world).
-- **Vectorized, reproducible numerics.** Sparse adjacency-matrix updates, fully seeded RNG,
-  tight ODE tolerances.
+This was my final project for **AMATH 383 (Applied Mathematics / Nonlinear Dynamics)** at the
+University of Washington.
 
 ---
 
 ## The Model
 
-Let `I(t)` be the number of adopters in a population of size `N`. The **SISa** model
-adds a *spontaneous adoption* rate `α` to the classical SIS contagion model:
+Let $I(t)$ be the number of adopters in a population of size $N$. The **SISa** model extends
+the classical SIS contagion model with a *spontaneous adoption* rate $\alpha$:
 
-- `β`  — social transmission rate (adoption by contact with adopters)
-- `γ`  — recovery / un-adoption rate
-- `α`  — spontaneous (self-driven) adoption rate
+- $\beta$ — social transmission rate (adoption through contact with adopters)
+- $\gamma$ — recovery / un-adoption rate
+- $\alpha$ — spontaneous (self-driven) adoption rate
 
-**Mean-field ODE:**
+**Mean-field ODE.**
 
-```
-dI/dt = -β I² + (βN - γ - α) I + αN
-```
+$$\frac{dI}{dt} = -\beta I^2 + (\beta N - \gamma - \alpha)\, I + \alpha N$$
 
-Equivalently, in prevalence `i = I/N`:
+Equivalently, in the prevalence $i = I/N$,
 
-```
-di/dt = β i (1 - i) - γ i + α (1 - i)
-```
+$$\frac{di}{dt} = \beta\, i\,(1-i) - \gamma\, i + \alpha\,(1-i).$$
 
-**Agent-based network model.** Each node is an adopter (1) or not (0). At each time step `dt`
-a non-adopter adopts spontaneously with probability `α·dt` or socially with probability
-`1 - exp(-β f dt)` (where `f` is the fraction of its neighbors that are adopters), and an
-adopter reverts with probability `γ·dt`. All nodes are updated synchronously from the current state.
+**Agent-based network model.** Each node is an adopter ($1$) or a non-adopter ($0$). In a time
+step $dt$, a non-adopter adopts spontaneously with probability $\alpha\,dt$ or socially with
+probability $1 - e^{-\beta f\, dt}$, where $f$ is the fraction of its neighbors that are
+adopters; an adopter reverts with probability $\gamma\,dt$. All nodes are updated
+synchronously from the current state.
 
 ---
 
-## Key Results
+## Analytical Results
 
-### 1. Spontaneous adoption removes the epidemic threshold
+### Equilibria and stability
 
-In the classical SIS model (`α = 0`), the behavior dies out unless `βN > γ`. Adding even a
-small `α` produces a positive endemic equilibrium for *every* parameter choice.
+Setting $f(I) = dI/dt = 0$ gives a quadratic whose physically meaningful root is the stable
+equilibrium $I_*$. Stability follows from the sign of the linearization
 
-| Case | α | β | βN − γ | Stable equilibrium `I*/N` |
+$$f'(I) = -2\beta I + (\beta N - \gamma - \alpha),$$
+
+with an equilibrium stable when $f'(I_*) < 0$.
+
+### The epidemic threshold and its removal
+
+In the classical SIS model ($\alpha = 0$) the behavior persists only above the threshold
+$\beta N > \gamma$; below it, adoption decays to zero. Introducing any spontaneous adoption
+$\alpha > 0$ removes this threshold: a strictly positive endemic equilibrium exists for *every*
+choice of parameters.
+
+| Case | $\alpha$ | $\beta$ | $\beta N - \gamma$ | Stable equilibrium $I_*/N$ |
 |------|-----|-----|--------|---------------------------|
 | A — Classical SIS, below threshold | 0.00 | 0.3 | −0.20 | **0.000** (dies out) |
 | B — Classical SIS, above threshold | 0.00 | 1.0 | +0.50 | **0.500** |
-| C — SISa, weak transmission        | 0.05 | 0.3 | −0.20 | **0.167** (survives!) |
+| C — SISa, weak transmission        | 0.05 | 0.3 | −0.20 | **0.167** (persists) |
 | D — SISa, strong transmission      | 0.05 | 1.0 | +0.50 | **0.542** |
 
-(`γ = 0.5`, `N = 1`.)
+($\gamma = 0.5$, $N = 1$.)
 
 ![Time series comparison](figures/time_series_comparison.png)
 
-### 2. Phase-line / stability analysis
+### Phase-line analysis
 
-`f(I) = dI/dt` as a function of `I`, with stable (filled) and unstable (open) equilibria and
-flow arrows. Case A flows to extinction; cases B–D flow to a positive endemic state.
+The growth rate $f(I)$ plotted against $I$, with stable (filled) and unstable (open)
+equilibria and direction-of-motion arrows. Case A flows to extinction; cases B–D flow to a
+positive endemic state.
 
 ![Phase line comparison](figures/phase_line_comparison.png)
 
-### 3. Phase diagram over (α, β)
+### Phase diagram over $(\alpha, \beta)$
 
 Stable equilibrium prevalence across the parameter plane. The dashed line marks the classical
-SIS threshold `β = γ/N`, below which the behavior would vanish *without* spontaneous adoption.
+SIS threshold $\beta = \gamma/N$, below which the behavior would vanish in the absence of
+spontaneous adoption.
 
 ![Equilibrium heatmap](figures/equilibrium_heatmap_alpha_beta.png)
 
-### 4. Mean-field vs. network Monte Carlo
+---
 
-The ODE (mean-field) prediction slightly **overshoots** the true prevalence on finite,
-structured networks. Network structure and finite-size stochasticity systematically depress
-adoption, and the small-world graph departs a bit further from the well-mixed assumption than
-the random graph.
+## Numerical Results: Mean-Field vs. Network
+
+The mean-field ODE assumes every individual mixes with every other. On finite, structured
+networks this assumption breaks down: network structure and finite-size fluctuations
+systematically depress adoption, so the ODE slightly **overshoots** the true prevalence. The
+Watts–Strogatz small-world graph departs a little further from the well-mixed prediction than
+the Erdős–Rényi random graph. Each network curve is the mean of 100 independent simulations
+with a 95% variability band.
 
 | Quantity | Value |
 |----------|-------|
-| ODE stable equilibrium `i*` | 0.527 |
+| ODE stable equilibrium $i_*$ | 0.527 |
 | ODE final prevalence | 0.527 |
 | Erdős–Rényi network (mean of 100 runs) | 0.494 |
 | Watts–Strogatz small-world (mean of 100 runs) | 0.476 |
 
-(`α = 0.03`, `β = 1.0`, `γ = 0.5`, `N = 500`.)
+($\alpha = 0.03$, $\beta = 1.0$, $\gamma = 0.5$, $N = 500$.)
 
 ![Network vs ODE comparison](figures/network_vs_ode_comparison.png)
 
@@ -117,48 +115,42 @@ the random graph.
 .
 ├── src/
 │   ├── ode_model.py        # Mean-field ODE: equilibria, stability, phase diagram
-│   └── network_model.py    # Agent-based Monte Carlo on contact networks
+│   └── network_model.py    # Agent-based simulation on contact networks
 ├── figures/                # Generated figures (regenerated by the scripts)
 ├── requirements.txt
 ├── LICENSE
 └── README.md
 ```
 
-## Getting Started
+## Running the Code
 
 ```bash
-# 1. (optional) create a virtual environment
+# (optional) create a virtual environment
 python3 -m venv .venv && source .venv/bin/activate
 
-# 2. install dependencies
+# install dependencies
 pip install -r requirements.txt
 
-# 3. run the two studies (figures are written to figures/)
+# run the two studies (figures are written to figures/)
 python src/ode_model.py
 python src/network_model.py
 ```
 
-Both scripts are self-contained, print a numeric summary to the console, and save
-publication-quality (300 dpi) figures to `figures/`. The network simulation is fully
-seeded, so results are reproducible run-to-run.
+Both scripts print a numeric summary and save the figures at 300 dpi to `figures/`. The
+network simulation uses a fixed random seed, so its results are reproducible.
 
----
+## Methods
 
-## Methods & Techniques
-
-- **Numerical integration** of the ODE with `scipy.integrate.solve_ivp` (RK45, `rtol=1e-8`).
-- **Analytical equilibria** from the quadratic `f(I) = 0`, with stability from the sign of
-  `f'(I*) = -2βI* + (βN - γ - α)`.
-- **Vectorized agent-based updates**: neighbor counts computed as a single sparse
-  matrix–vector product `A @ state` per step.
-- **Monte Carlo aggregation**: mean trajectory with a 2.5–97.5 percentile band across runs.
-- **Reproducibility**: `numpy.random.default_rng(seed)` and seeded graph generators.
+- Numerical integration of the ODE with `scipy.integrate.solve_ivp` (RK45, `rtol = 1e-8`).
+- Analytical equilibria from the quadratic $f(I) = 0$, classified by the sign of $f'(I_*)$.
+- Neighbor counts on the network computed as a sparse matrix–vector product $A \cdot s$.
+- Monte Carlo aggregation: mean trajectory with a 2.5–97.5 percentile band across runs.
 
 ## Possible Extensions
 
-- Scale-free (Barabási–Albert) networks to test the effect of degree heterogeneity.
-- Sensitivity of the mean-field gap to mean degree and network size `N`.
-- Parameter estimation: recover `(α, β, γ)` from simulated trajectories.
+- Scale-free (Barabási–Albert) networks to probe the effect of degree heterogeneity.
+- How the mean-field gap depends on mean degree and population size $N$.
+- Recovering the parameters $(\alpha, \beta, \gamma)$ from simulated trajectories.
 
 ## License
 
